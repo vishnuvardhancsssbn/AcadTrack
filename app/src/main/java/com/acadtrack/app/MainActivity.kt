@@ -1,8 +1,12 @@
 package com.acadtrack.app
 
+import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,12 +22,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.acadtrack.app.data.AcadTrackDao
 import com.acadtrack.app.data.AcadTrackDatabase
 import com.acadtrack.app.data.ClassEntity
 import com.acadtrack.app.data.StudentEntity
+import com.acadtrack.app.util.CsvImporter
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -84,7 +90,7 @@ data class DashboardItem(
 fun AcadTrackDashboard(onOpenClasses: () -> Unit) {
     val items = listOf(
         DashboardItem("Classes", "Create & manage classes", Icons.Default.Class, true, onOpenClasses),
-        DashboardItem("Students", "Open a class to add", Icons.Default.Groups, true, onOpenClasses),
+        DashboardItem("Students", "Add or import CSV", Icons.Default.Groups, true, onOpenClasses),
         DashboardItem("Take Attendance", "Coming in Phase 5", Icons.Default.CheckCircle),
         DashboardItem("History & Edit", "Coming in Phase 7", Icons.Default.History),
         DashboardItem("Reports", "Coming in Phase 8", Icons.Default.Assessment),
@@ -354,9 +360,42 @@ fun StudentsScreen(
     classEntity: ClassEntity,
     onBack: () -> Unit
 ) {
+    val context = LocalContext.current
     val students by dao.getStudentsForClass(classEntity.id).collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var showAddDialog by remember { mutableStateOf(false) }
+
+    val csvPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val imported = CsvImporter.parseStudentsCsv(context, uri, classEntity.id)
+                    if (imported.isNotEmpty()) {
+                        dao.insertStudents(imported)
+                        Toast.makeText(
+                            context,
+                            "Imported ${imported.size} student(s)",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        Toast.makeText(
+                            context,
+                            "No valid rows found. Use format: RollNo,Name",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                } catch (e: Exception) {
+                    Toast.makeText(
+                        context,
+                        "Import failed: ${e.localizedMessage}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -375,6 +414,13 @@ fun StudentsScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = {
+                        csvPickerLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "application/vnd.ms-excel", "*/*"))
+                    }) {
+                        Icon(Icons.Default.UploadFile, contentDescription = "Import CSV")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -397,11 +443,19 @@ fun StudentsScreen(
                     .padding(24.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "No students in this class yet. Tap + to add a student.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "No students in this class yet.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Tap + to add manually, or tap the upload icon above to import a CSV (RollNo,Name).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         } else {
             LazyColumn(
