@@ -18,9 +18,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.acadtrack.app.data.AcadTrackDao
 import com.acadtrack.app.data.AttendanceRecordEntity
-import com.acadtrack.app.data.AttendanceSessionEntity
 import com.acadtrack.app.data.ClassEntity
 import com.acadtrack.app.data.StudentEntity
+import kotlinx.coroutines.flow.flowOf
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -75,13 +75,15 @@ fun ReportsScreen(
         }
     }
 
-    val students by remember(selectedClass) {
-        selectedClass?.let { dao.getStudentsForClass(it.id) }
-    }?.collectAsState(initial = emptyList()) ?: remember { mutableStateOf(emptyList()) }
+    val studentsFlow = remember(selectedClass) {
+        selectedClass?.let { dao.getStudentsForClass(it.id) } ?: flowOf(emptyList())
+    }
+    val students by studentsFlow.collectAsState(initial = emptyList())
 
-    val allSessions by remember(selectedClass) {
-        selectedClass?.let { dao.getSessionsForClass(it.id) }
-    }?.collectAsState(initial = emptyList()) ?: remember { mutableStateOf(emptyList()) }
+    val sessionsFlow = remember(selectedClass) {
+        selectedClass?.let { dao.getSessionsForClass(it.id) } ?: flowOf(emptyList())
+    }
+    val allSessions by sessionsFlow.collectAsState(initial = emptyList())
 
     val filteredSessions = remember(allSessions, fromDateMillis, toDateMillis) {
         allSessions.filter { it.dateMillis in fromDateMillis..toDateMillis }
