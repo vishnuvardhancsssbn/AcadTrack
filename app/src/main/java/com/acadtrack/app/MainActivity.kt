@@ -32,6 +32,7 @@ import com.acadtrack.app.data.ClassEntity
 import com.acadtrack.app.data.StudentEntity
 import com.acadtrack.app.ui.EditAttendanceScreen
 import com.acadtrack.app.ui.HistoryScreen
+import com.acadtrack.app.ui.ReportsScreen
 import com.acadtrack.app.ui.TakeAttendanceScreen
 import com.acadtrack.app.util.CsvImporter
 import kotlinx.coroutines.launch
@@ -55,6 +56,7 @@ sealed class Screen {
     data object TakeAttendance : Screen()
     data object History : Screen()
     data class EditAttendance(val session: AttendanceSessionEntity) : Screen()
+    data object Reports : Screen()
 }
 
 @Composable
@@ -66,7 +68,8 @@ fun AcadTrackApp(dao: AcadTrackDao) {
             AcadTrackDashboard(
                 onOpenClasses = { currentScreen = Screen.Classes },
                 onOpenAttendance = { currentScreen = Screen.TakeAttendance },
-                onOpenHistory = { currentScreen = Screen.History }
+                onOpenHistory = { currentScreen = Screen.History },
+                onOpenReports = { currentScreen = Screen.Reports }
             )
         }
         is Screen.Classes -> {
@@ -103,6 +106,12 @@ fun AcadTrackApp(dao: AcadTrackDao) {
                 onBack = { currentScreen = Screen.History }
             )
         }
+        is Screen.Reports -> {
+            ReportsScreen(
+                dao = dao,
+                onBack = { currentScreen = Screen.Dashboard }
+            )
+        }
     }
 }
 
@@ -119,14 +128,15 @@ data class DashboardItem(
 fun AcadTrackDashboard(
     onOpenClasses: () -> Unit,
     onOpenAttendance: () -> Unit,
-    onOpenHistory: () -> Unit
+    onOpenHistory: () -> Unit,
+    onOpenReports: () -> Unit
 ) {
     val items = listOf(
         DashboardItem("Classes", "Create & manage classes", Icons.Default.Class, true, onOpenClasses),
         DashboardItem("Students", "Add or import CSV", Icons.Default.Groups, true, onOpenClasses),
         DashboardItem("Take Attendance", "Theory & Practical", Icons.Default.CheckCircle, true, onOpenAttendance),
         DashboardItem("History & Edit", "View or modify records", Icons.Default.History, true, onOpenHistory),
-        DashboardItem("Reports", "Coming in Phase 8", Icons.Default.Assessment),
+        DashboardItem("Reports", "Class & date-range", Icons.Default.Assessment, true, onOpenReports),
         DashboardItem("Export & Backup", "Coming in Phase 9-10", Icons.Default.SaveAlt)
     )
 
