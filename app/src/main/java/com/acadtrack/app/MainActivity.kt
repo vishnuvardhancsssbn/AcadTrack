@@ -29,6 +29,7 @@ import com.acadtrack.app.data.AcadTrackDao
 import com.acadtrack.app.data.AcadTrackDatabase
 import com.acadtrack.app.data.ClassEntity
 import com.acadtrack.app.data.StudentEntity
+import com.acadtrack.app.ui.TakeAttendanceScreen
 import com.acadtrack.app.util.CsvImporter
 import kotlinx.coroutines.launch
 
@@ -48,6 +49,7 @@ sealed class Screen {
     data object Dashboard : Screen()
     data object Classes : Screen()
     data class Students(val classEntity: ClassEntity) : Screen()
+    data object TakeAttendance : Screen()
 }
 
 @Composable
@@ -57,7 +59,8 @@ fun AcadTrackApp(dao: AcadTrackDao) {
     when (val screen = currentScreen) {
         is Screen.Dashboard -> {
             AcadTrackDashboard(
-                onOpenClasses = { currentScreen = Screen.Classes }
+                onOpenClasses = { currentScreen = Screen.Classes },
+                onOpenAttendance = { currentScreen = Screen.TakeAttendance }
             )
         }
         is Screen.Classes -> {
@@ -74,6 +77,12 @@ fun AcadTrackApp(dao: AcadTrackDao) {
                 onBack = { currentScreen = Screen.Classes }
             )
         }
+        is Screen.TakeAttendance -> {
+            TakeAttendanceScreen(
+                dao = dao,
+                onBack = { currentScreen = Screen.Dashboard }
+            )
+        }
     }
 }
 
@@ -87,11 +96,14 @@ data class DashboardItem(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AcadTrackDashboard(onOpenClasses: () -> Unit) {
+fun AcadTrackDashboard(
+    onOpenClasses: () -> Unit,
+    onOpenAttendance: () -> Unit
+) {
     val items = listOf(
         DashboardItem("Classes", "Create & manage classes", Icons.Default.Class, true, onOpenClasses),
         DashboardItem("Students", "Add or import CSV", Icons.Default.Groups, true, onOpenClasses),
-        DashboardItem("Take Attendance", "Coming in Phase 5", Icons.Default.CheckCircle),
+        DashboardItem("Take Attendance", "Theory & Practical", Icons.Default.CheckCircle, true, onOpenAttendance),
         DashboardItem("History & Edit", "Coming in Phase 7", Icons.Default.History),
         DashboardItem("Reports", "Coming in Phase 8", Icons.Default.Assessment),
         DashboardItem("Export & Backup", "Coming in Phase 9-10", Icons.Default.SaveAlt)
