@@ -27,8 +27,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.acadtrack.app.data.AcadTrackDao
 import com.acadtrack.app.data.AcadTrackDatabase
+import com.acadtrack.app.data.AttendanceSessionEntity
 import com.acadtrack.app.data.ClassEntity
 import com.acadtrack.app.data.StudentEntity
+import com.acadtrack.app.ui.EditAttendanceScreen
+import com.acadtrack.app.ui.HistoryScreen
 import com.acadtrack.app.ui.TakeAttendanceScreen
 import com.acadtrack.app.util.CsvImporter
 import kotlinx.coroutines.launch
@@ -50,6 +53,8 @@ sealed class Screen {
     data object Classes : Screen()
     data class Students(val classEntity: ClassEntity) : Screen()
     data object TakeAttendance : Screen()
+    data object History : Screen()
+    data class EditAttendance(val session: AttendanceSessionEntity) : Screen()
 }
 
 @Composable
@@ -60,7 +65,8 @@ fun AcadTrackApp(dao: AcadTrackDao) {
         is Screen.Dashboard -> {
             AcadTrackDashboard(
                 onOpenClasses = { currentScreen = Screen.Classes },
-                onOpenAttendance = { currentScreen = Screen.TakeAttendance }
+                onOpenAttendance = { currentScreen = Screen.TakeAttendance },
+                onOpenHistory = { currentScreen = Screen.History }
             )
         }
         is Screen.Classes -> {
@@ -83,6 +89,20 @@ fun AcadTrackApp(dao: AcadTrackDao) {
                 onBack = { currentScreen = Screen.Dashboard }
             )
         }
+        is Screen.History -> {
+            HistoryScreen(
+                dao = dao,
+                onBack = { currentScreen = Screen.Dashboard },
+                onEditSession = { session -> currentScreen = Screen.EditAttendance(session) }
+            )
+        }
+        is Screen.EditAttendance -> {
+            EditAttendanceScreen(
+                dao = dao,
+                session = screen.session,
+                onBack = { currentScreen = Screen.History }
+            )
+        }
     }
 }
 
@@ -98,13 +118,14 @@ data class DashboardItem(
 @Composable
 fun AcadTrackDashboard(
     onOpenClasses: () -> Unit,
-    onOpenAttendance: () -> Unit
+    onOpenAttendance: () -> Unit,
+    onOpenHistory: () -> Unit
 ) {
     val items = listOf(
         DashboardItem("Classes", "Create & manage classes", Icons.Default.Class, true, onOpenClasses),
         DashboardItem("Students", "Add or import CSV", Icons.Default.Groups, true, onOpenClasses),
         DashboardItem("Take Attendance", "Theory & Practical", Icons.Default.CheckCircle, true, onOpenAttendance),
-        DashboardItem("History & Edit", "Coming in Phase 7", Icons.Default.History),
+        DashboardItem("History & Edit", "View or modify records", Icons.Default.History, true, onOpenHistory),
         DashboardItem("Reports", "Coming in Phase 8", Icons.Default.Assessment),
         DashboardItem("Export & Backup", "Coming in Phase 9-10", Icons.Default.SaveAlt)
     )
