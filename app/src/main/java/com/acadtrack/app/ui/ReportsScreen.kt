@@ -90,7 +90,7 @@ fun ReportsScreen(
     }
 
     var reportRows by remember { mutableStateOf<List<StudentReportRow>>(emptyList()) }
-    var allRecordsMap by remember { mutableStateOf>>(emptyMap()) }
+    var allRecordsMap by remember { mutableStateOf(emptyMap<Long, List<AttendanceRecordEntity>>()) }
     var selectedStudentForDetail by remember { mutableStateOf<StudentReportRow?>(null) }
 
     LaunchedEffect(students, filteredSessions) {
