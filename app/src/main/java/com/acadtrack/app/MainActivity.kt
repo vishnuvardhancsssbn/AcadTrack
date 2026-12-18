@@ -31,6 +31,7 @@ import com.acadtrack.app.data.AttendanceSessionEntity
 import com.acadtrack.app.data.ClassEntity
 import com.acadtrack.app.data.StudentEntity
 import com.acadtrack.app.ui.EditAttendanceScreen
+import com.acadtrack.app.ui.ExportBackupScreen
 import com.acadtrack.app.ui.HistoryScreen
 import com.acadtrack.app.ui.ReportsScreen
 import com.acadtrack.app.ui.TakeAttendanceScreen
@@ -57,6 +58,7 @@ sealed class Screen {
     data object History : Screen()
     data class EditAttendance(val session: AttendanceSessionEntity) : Screen()
     data object Reports : Screen()
+    data object ExportBackup : Screen()
 }
 
 @Composable
@@ -69,7 +71,8 @@ fun AcadTrackApp(dao: AcadTrackDao) {
                 onOpenClasses = { currentScreen = Screen.Classes },
                 onOpenAttendance = { currentScreen = Screen.TakeAttendance },
                 onOpenHistory = { currentScreen = Screen.History },
-                onOpenReports = { currentScreen = Screen.Reports }
+                onOpenReports = { currentScreen = Screen.Reports },
+                onOpenExportBackup = { currentScreen = Screen.ExportBackup }
             )
         }
         is Screen.Classes -> {
@@ -112,6 +115,12 @@ fun AcadTrackApp(dao: AcadTrackDao) {
                 onBack = { currentScreen = Screen.Dashboard }
             )
         }
+        is Screen.ExportBackup -> {
+            ExportBackupScreen(
+                dao = dao,
+                onBack = { currentScreen = Screen.Dashboard }
+            )
+        }
     }
 }
 
@@ -119,7 +128,7 @@ data class DashboardItem(
     val title: String,
     val subtitle: String,
     val icon: ImageVector,
-    val enabled: Boolean = false,
+    val enabled: Boolean = true,
     val onClick: () -> Unit = {}
 )
 
@@ -129,7 +138,8 @@ fun AcadTrackDashboard(
     onOpenClasses: () -> Unit,
     onOpenAttendance: () -> Unit,
     onOpenHistory: () -> Unit,
-    onOpenReports: () -> Unit
+    onOpenReports: () -> Unit,
+    onOpenExportBackup: () -> Unit
 ) {
     val items = listOf(
         DashboardItem("Classes", "Create & manage classes", Icons.Default.Class, true, onOpenClasses),
@@ -137,7 +147,7 @@ fun AcadTrackDashboard(
         DashboardItem("Take Attendance", "Theory & Practical", Icons.Default.CheckCircle, true, onOpenAttendance),
         DashboardItem("History & Edit", "View or modify records", Icons.Default.History, true, onOpenHistory),
         DashboardItem("Reports", "Class & date-range", Icons.Default.Assessment, true, onOpenReports),
-        DashboardItem("Export & Backup", "Coming in Phase 9-10", Icons.Default.SaveAlt)
+        DashboardItem("Export & Backup", "CSV, PDF & backup", Icons.Default.SaveAlt, true, onOpenExportBackup)
     )
 
     Scaffold(
@@ -203,14 +213,8 @@ fun DashboardCard(item: DashboardItem) {
             .fillMaxWidth()
             .height(140.dp)
             .clickable(enabled = item.enabled) { item.onClick() },
-        elevation = CardDefaults.cardElevation(defaultElevation = if (item.enabled) 3.dp else 1.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (item.enabled) {
-                MaterialTheme.colorScheme.surface
-            } else {
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-            }
-        )
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(
             modifier = Modifier
@@ -222,7 +226,7 @@ fun DashboardCard(item: DashboardItem) {
             Icon(
                 imageVector = item.icon,
                 contentDescription = item.title,
-                tint = if (item.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(32.dp)
             )
             Spacer(modifier = Modifier.height(12.dp))
