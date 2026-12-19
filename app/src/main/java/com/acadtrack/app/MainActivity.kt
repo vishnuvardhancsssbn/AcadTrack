@@ -7,6 +7,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,15 +17,22 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.acadtrack.app.data.AcadTrackDao
@@ -35,6 +45,7 @@ import com.acadtrack.app.ui.ExportBackupScreen
 import com.acadtrack.app.ui.HistoryScreen
 import com.acadtrack.app.ui.ReportsScreen
 import com.acadtrack.app.ui.TakeAttendanceScreen
+import com.acadtrack.app.ui.theme.*
 import com.acadtrack.app.util.CsvImporter
 import kotlinx.coroutines.launch
 
@@ -43,7 +54,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val dao = AcadTrackDatabase.getDatabase(this).dao()
         setContent {
-            MaterialTheme {
+            AcadTrackTheme {
                 AcadTrackApp(dao)
             }
         }
@@ -68,6 +79,7 @@ fun AcadTrackApp(dao: AcadTrackDao) {
     when (val screen = currentScreen) {
         is Screen.Dashboard -> {
             AcadTrackDashboard(
+                dao = dao,
                 onOpenClasses = { currentScreen = Screen.Classes },
                 onOpenAttendance = { currentScreen = Screen.TakeAttendance },
                 onOpenHistory = { currentScreen = Screen.History },
@@ -128,47 +140,94 @@ data class DashboardItem(
     val title: String,
     val subtitle: String,
     val icon: ImageVector,
-    val enabled: Boolean = true,
-    val onClick: () -> Unit = {}
+    val badgeBg: Color,
+    val iconTint: Color,
+    val onClick: () -> Unit
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AcadTrackDashboard(
+    dao: AcadTrackDao,
     onOpenClasses: () -> Unit,
     onOpenAttendance: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenReports: () -> Unit,
     onOpenExportBackup: () -> Unit
 ) {
+    val classes by dao.getAllClasses().collectAsState(initial = emptyList())
+    val sessions by dao.getAllSessions().collectAsState(initial = emptyList())
+    var totalStudents by remember { mutableStateOf(0) }
+
+    LaunchedEffect(classes) {
+        var sum = 0
+        classes.forEach { cls ->
+            dao.getStudentCountForClass(cls.id).collect { count ->
+                sum += count
+                totalStudents = sum
+            }
+        }
+    }
+
     val items = listOf(
-        DashboardItem("Classes", "Create & manage classes", Icons.Default.Class, true, onOpenClasses),
-        DashboardItem("Students", "Add or import CSV", Icons.Default.Groups, true, onOpenClasses),
-        DashboardItem("Take Attendance", "Theory & Practical", Icons.Default.CheckCircle, true, onOpenAttendance),
-        DashboardItem("History & Edit", "View or modify records", Icons.Default.History, true, onOpenHistory),
-        DashboardItem("Reports", "Class & date-range", Icons.Default.Assessment, true, onOpenReports),
-        DashboardItem("Export & Backup", "CSV, PDF & backup", Icons.Default.SaveAlt, true, onOpenExportBackup)
+        DashboardItem(
+            "Classes", "${classes.size} active classes", Icons.Rounded.Class,
+            Color(0xFFE8ECFF), IndigoPrimary, onOpenClasses
+        ),
+        DashboardItem(
+            "Students", "Add & import CSV", Icons.Rounded.Groups,
+            Color(0xFFCCFBF1), AcademicTeal, onOpenClasses
+        ),
+        DashboardItem(
+            "Take Attendance", "Theory & Practical", Icons.Rounded.CheckCircle,
+            Color(0xFFDCFCE7), EmeraldPresent, onOpenAttendance
+        ),
+        DashboardItem(
+            "History & Edit", "Review past sessions", Icons.Rounded.History,
+            Color(0xFFDBEAFE), Color(0xFF2563EB), onOpenHistory
+        ),
+        DashboardItem(
+            "Reports", "Class & date-range", Icons.Rounded.Assessment,
+            Color(0xFFFFEDD5), Color(0xFFEA580C), onOpenReports
+        ),
+        DashboardItem(
+            "Export & Backup", "Excel, PDF & backup", Icons.Rounded.CloudUpload,
+            Color(0xFFF3E8FF), Color(0xFF7C3AED), onOpenExportBackup
+        )
     )
 
     Scaffold(
+        containerColor = OffWhiteBg,
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
-                        Text(
-                            text = "AcadTrack",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Image(
+                            painter = painterResource(id = R.drawable.acadtrack_logo),
+                            contentDescription = "AcadTrack Logo",
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(10.dp)),
+                            contentScale = ContentScale.Crop
                         )
-                        Text(
-                            text = "Academic Tracking System",
-                            style = MaterialTheme.typography.labelSmall
-                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = "AcadTrack",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                            Text(
+                                text = "Academic Tracking System",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.85f)
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    containerColor = IndigoPrimary
                 )
             )
         }
@@ -179,18 +238,50 @@ fun AcadTrackDashboard(
                 .padding(innerPadding)
                 .padding(16.dp)
         ) {
-            Text(
-                text = "Welcome to AcadTrack",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "Offline Student Attendance Management",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            // Overview Stats Banner
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(IndigoPrimary, Color(0xFF4F46E5))
+                            )
+                        )
+                        .padding(18.dp)
+                ) {
+                    Column {
+                        Text(
+                            text = "Overview",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color.White.copy(alpha = 0.9f),
+                            fontWeight = FontWeight.Medium
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            OverviewStat(classes.size.toString(), "Classes")
+                            OverviewStat(sessions.size.toString(), "Sessions")
+                            OverviewStat(totalStudents.toString(), "Students")
+                        }
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(20.dp))
+            Text(
+                text = "Manage & Track",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = SlateText
+            )
+            Spacer(modifier = Modifier.height(12.dp))
 
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
@@ -207,14 +298,33 @@ fun AcadTrackDashboard(
 }
 
 @Composable
+fun OverviewStat(value: String, label: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = value,
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            color = Color.White
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White.copy(alpha = 0.8f)
+        )
+    }
+}
+
+@Composable
 fun DashboardCard(item: DashboardItem) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .height(140.dp)
-            .clickable(enabled = item.enabled) { item.onClick() },
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            .height(142.dp)
+            .clickable { item.onClick() },
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, BorderLight),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        colors = CardDefaults.cardColors(containerColor = SurfaceWhite)
     ) {
         Column(
             modifier = Modifier
@@ -223,23 +333,32 @@ fun DashboardCard(item: DashboardItem) {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.Start
         ) {
-            Icon(
-                imageVector = item.icon,
-                contentDescription = item.title,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(32.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(item.badgeBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = item.icon,
+                    contentDescription = item.title,
+                    tint = item.iconTint,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
             Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = item.title,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                color = SlateText
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = item.subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = CoolGrayText
             )
         }
     }
@@ -257,23 +376,25 @@ fun ClassesScreen(
     var showAddDialog by remember { mutableStateOf(false) }
 
     Scaffold(
+        containerColor = OffWhiteBg,
         topBar = {
             TopAppBar(
-                title = { Text("Classes") },
+                title = { Text("Classes", color = Color.White, fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = IndigoPrimary)
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { showAddDialog = true }) {
-                Icon(Icons.Default.Add, contentDescription = "Add Class")
+            FloatingActionButton(
+                onClick = { showAddDialog = true },
+                containerColor = AcademicTeal,
+                contentColor = Color.White
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = "Add Class")
             }
         }
     ) { innerPadding ->
@@ -288,7 +409,7 @@ fun ClassesScreen(
                 Text(
                     text = "No classes yet. Tap + to create your first class.",
                     style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = CoolGrayText
                 )
             }
         } else {
@@ -305,7 +426,9 @@ fun ClassesScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onOpenStudents(cls) },
-                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, BorderLight),
+                        colors = CardDefaults.cardColors(containerColor = SurfaceWhite)
                     ) {
                         Row(
                             modifier = Modifier
@@ -317,30 +440,25 @@ fun ClassesScreen(
                                 Text(
                                     text = cls.name,
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = SlateText
                                 )
                                 if (cls.subject.isNotBlank()) {
                                     Text(
                                         text = cls.subject,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = CoolGrayText
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = "$count student(s)",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = IndigoPrimary
                                 )
                             }
-                            IconButton(onClick = {
-                                scope.launch { dao.deleteClass(cls) }
-                            }) {
-                                Icon(
-                                    Icons.Default.Delete,
-                                    contentDescription = "Delete Class",
-                                    tint = MaterialTheme.colorScheme.error
-                                )
+                            IconButton(onClick = { scope.launch { dao.deleteClass(cls) } }) {
+                                Icon(Icons.Rounded.Delete, contentDescription = "Delete Class", tint = CoralAbsent)
                             }
                         }
                     }
@@ -377,24 +495,15 @@ fun ClassesScreen(
                     onClick = {
                         if (className.isNotBlank()) {
                             scope.launch {
-                                dao.insertClass(
-                                    ClassEntity(
-                                        name = className.trim(),
-                                        subject = subject.trim()
-                                    )
-                                )
+                                dao.insertClass(ClassEntity(name = className.trim(), subject = subject.trim()))
                             }
                             showAddDialog = false
                         }
                     }
-                ) {
-                    Text("Save")
-                }
+                ) { Text("Save") }
             },
             dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) {
-                    Text("Cancel")
-                }
+                TextButton(onClick = { showAddDialog = false }) { Text("Cancel") }
             }
         )
     }
@@ -421,64 +530,51 @@ fun StudentsScreen(
                     val imported = CsvImporter.parseStudentsCsv(context, uri, classEntity.id)
                     if (imported.isNotEmpty()) {
                         dao.insertStudents(imported)
-                        Toast.makeText(
-                            context,
-                            "Imported ${imported.size} student(s)",
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        Toast.makeText(context, "Imported ${imported.size} student(s)", Toast.LENGTH_SHORT).show()
                     } else {
-                        Toast.makeText(
-                            context,
-                            "No valid rows found. Use format: RollNo,Name",
-                            Toast.LENGTH_LONG
-                        ).show()
+                        Toast.makeText(context, "No valid rows found. Use format: RollNo,Name", Toast.LENGTH_LONG).show()
                     }
                 } catch (e: Exception) {
-                    Toast.makeText(
-                        context,
-                        "Import failed: ${e.localizedMessage}",
-                        Toast.LENGTH_LONG
-                    ).show()
+                    Toast.makeText(context, "Import failed: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
                 }
             }
         }
     }
 
     Scaffold(
+        containerColor = OffWhiteBg,
         topBar = {
             TopAppBar(
                 title = {
                     Column {
-                        Text(classEntity.name)
+                        Text(classEntity.name, color = Color.White, fontWeight = FontWeight.SemiBold)
                         if (classEntity.subject.isNotBlank()) {
-                            Text(
-                                text = classEntity.subject,
-                                style = MaterialTheme.typography.labelSmall
-                            )
+                            Text(classEntity.subject, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.85f))
                         }
                     }
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White)
                     }
                 },
                 actions = {
                     IconButton(onClick = {
                         csvPickerLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "application/vnd.ms-excel", "*/*"))
                     }) {
-                        Icon(Icons.Default.UploadFile, contentDescription = "Import CSV")
+                        Icon(Icons.Rounded.UploadFile, contentDescription = "Import CSV", tint = Color.White)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = IndigoPrimary)
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { showAddDialog = true }) {
-                Icon(Icons.Default.PersonAdd, contentDescription = "Add Student")
+            FloatingActionButton(
+                onClick = { showAddDialog = true },
+                containerColor = AcademicTeal,
+                contentColor = Color.White
+            ) {
+                Icon(Icons.Rounded.PersonAdd, contentDescription = "Add Student")
             }
         }
     ) { innerPadding ->
@@ -491,17 +587,9 @@ fun StudentsScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "No students in this class yet.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Text("No students in this class yet.", style = MaterialTheme.typography.bodyLarge, color = CoolGrayText)
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Tap + to add manually, or tap the upload icon above to import a CSV (RollNo,Name).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Text("Tap + to add manually, or tap the upload icon above to import a CSV (RollNo,Name).", style = MaterialTheme.typography.bodySmall, color = CoolGrayText)
                 }
             }
         } else {
@@ -515,34 +603,22 @@ fun StudentsScreen(
                 items(students, key = { it.id }) { student ->
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, BorderLight),
+                        colors = CardDefaults.cardColors(containerColor = SurfaceWhite)
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
+                                .padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = student.name,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Medium
-                                )
-                                Text(
-                                    text = "Roll No: ${student.rollNumber}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Text(student.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, color = SlateText)
+                                Text("Roll No: ${student.rollNumber}", style = MaterialTheme.typography.bodySmall, color = CoolGrayText)
                             }
-                            IconButton(onClick = {
-                                scope.launch { dao.deleteStudent(student) }
-                            }) {
-                                Icon(
-                                    Icons.Default.Delete,
-                                    contentDescription = "Delete Student",
-                                    tint = MaterialTheme.colorScheme.error
-                                )
+                            IconButton(onClick = { scope.launch { dao.deleteStudent(student) } }) {
+                                Icon(Icons.Rounded.Delete, contentDescription = "Delete Student", tint = CoralAbsent)
                             }
                         }
                     }
@@ -590,14 +666,10 @@ fun StudentsScreen(
                             showAddDialog = false
                         }
                     }
-                ) {
-                    Text("Add")
-                }
+                ) { Text("Add") }
             },
             dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) {
-                    Text("Cancel")
-                }
+                TextButton(onClick = { showAddDialog = false }) { Text("Cancel") }
             }
         )
     }
