@@ -12,7 +12,7 @@ import androidx.room.RoomDatabase
         AttendanceSessionEntity::class,
         AttendanceRecordEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AcadTrackDatabase : RoomDatabase() {
@@ -28,7 +28,9 @@ abstract class AcadTrackDatabase : RoomDatabase() {
                     context.applicationContext,
                     AcadTrackDatabase::class.java,
                     "acadtrack_db"
-                ).build()
+                )
+                    .fallbackToDestructiveMigration()
+                    .build()
                 INSTANCE = instance
                 instance
             }
