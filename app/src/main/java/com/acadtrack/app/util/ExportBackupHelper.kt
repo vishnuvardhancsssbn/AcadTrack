@@ -36,13 +36,17 @@ object ExportBackupHelper {
         }
         sb.appendLine()
 
-        // Build Header Row: Roll Number, Student Name, [Day - Session columns...], Present, Total, %
+        // Build Header Row: Roll Number, Student Name, [Day - Session columns...], Theory/Practical breakdown, Overall
         val headerCols = mutableListOf("Roll Number", "Student Name")
         sessions.forEach { session ->
             val dateStr = dateFormat.format(Date(session.dateMillis))
             val label = "\"$dateStr (${session.sessionType} #${session.sessionNumber})\""
             headerCols.add(label)
         }
+        headerCols.add("Theory Present")
+        headerCols.add("Theory Total")
+        headerCols.add("Practical Present")
+        headerCols.add("Practical Total")
         headerCols.add("Present Sessions")
         headerCols.add("Total Sessions")
         headerCols.add("Attendance %")
@@ -54,19 +58,37 @@ object ExportBackupHelper {
                 "\"${student.rollNumber}\"",
                 "\"${student.name}\""
             )
+            var theoryPresent = 0
+            var theoryTotal = 0
+            var practicalPresent = 0
+            var practicalTotal = 0
             var present = 0
             var total = 0
 
             sessions.forEach { session ->
                 val rec = recordsBySession[session.id]?.find { it.studentId == student.id }
+                val isTheory = session.sessionType.equals("Theory", ignoreCase = true)
+
                 when (rec?.isPresent) {
                     true -> {
                         present++
                         total++
+                        if (isTheory) {
+                            theoryPresent++
+                            theoryTotal++
+                        } else {
+                            practicalPresent++
+                            practicalTotal++
+                        }
                         rowCols.add("P")
                     }
                     false -> {
                         total++
+                        if (isTheory) {
+                            theoryTotal++
+                        } else {
+                            practicalTotal++
+                        }
                         rowCols.add("A")
                     }
                     null -> {
@@ -76,6 +98,10 @@ object ExportBackupHelper {
             }
 
             val pct = if (total == 0) 0 else ((present * 100.0) / total).toInt()
+            rowCols.add(theoryPresent.toString())
+            rowCols.add(theoryTotal.toString())
+            rowCols.add(practicalPresent.toString())
+            rowCols.add(practicalTotal.toString())
             rowCols.add(present.toString())
             rowCols.add(total.toString())
             rowCols.add("$pct%")
