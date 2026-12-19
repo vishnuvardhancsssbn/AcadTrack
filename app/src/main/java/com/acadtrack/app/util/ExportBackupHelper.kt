@@ -23,25 +23,63 @@ object ExportBackupHelper {
         outputUri: Uri
     ): Int {
         val students = dao.getStudentsForClass(classEntity.id).first()
+        // Sort sessions chronologically (oldest to newest) for left-to-right register view
         val sessions = dao.getSessionsForClass(classEntity.id).first()
+            .sortedWith(compareBy({ it.dateMillis }, { it.sessionNumber }))
         val recordsBySession = sessions.associate { it.id to dao.getRecordsForSession(it.id) }
+        val dateFormat = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
 
         val sb = StringBuilder()
-        sb.appendLine("Class,${classEntity.name}")
-        sb.appendLine("Roll Number,Student Name,Present Sessions,Total Sessions,Attendance %")
+        sb.appendLine("Class,\"${classEntity.name}\"")
+        if (classEntity.subject.isNotBlank()) {
+            sb.appendLine("Subject,\"${classEntity.subject}\"")
+        }
+        sb.appendLine()
 
+        // Build Header Row: Roll Number, Student Name, [Day - Session columns...], Present, Total, %
+        val headerCols = mutableListOf("Roll Number", "Student Name")
+        sessions.forEach { session ->
+            val dateStr = dateFormat.format(Date(session.dateMillis))
+            val label = "\"$dateStr (${session.sessionType} #${session.sessionNumber})\""
+            headerCols.add(label)
+        }
+        headerCols.add("Present Sessions")
+        headerCols.add("Total Sessions")
+        headerCols.add("Attendance %")
+        sb.appendLine(headerCols.joinToString(","))
+
+        // Build Student Rows
         students.forEach { student ->
+            val rowCols = mutableListOf(
+                "\"${student.rollNumber}\"",
+                "\"${student.name}\""
+            )
             var present = 0
             var total = 0
+
             sessions.forEach { session ->
                 val rec = recordsBySession[session.id]?.find { it.studentId == student.id }
-                if (rec != null) {
-                    total++
-                    if (rec.isPresent) present++
+                when (rec?.isPresent) {
+                    true -> {
+                        present++
+                        total++
+                        rowCols.add("P")
+                    }
+                    false -> {
+                        total++
+                        rowCols.add("A")
+                    }
+                    null -> {
+                        rowCols.add("-")
+                    }
                 }
             }
+
             val pct = if (total == 0) 0 else ((present * 100.0) / total).toInt()
-            sb.appendLine("\"${student.rollNumber}\",\"${student.name}\",$present,$total,$pct%")
+            rowCols.add(present.toString())
+            rowCols.add(total.toString())
+            rowCols.add("$pct%")
+            sb.appendLine(rowCols.joinToString(","))
         }
 
         context.contentResolver.openOutputStream(outputUri)?.use { out ->
