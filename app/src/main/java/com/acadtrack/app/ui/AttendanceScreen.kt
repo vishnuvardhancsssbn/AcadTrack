@@ -25,6 +25,7 @@ import com.acadtrack.app.data.AttendanceRecordEntity
 import com.acadtrack.app.data.AttendanceSessionEntity
 import com.acadtrack.app.data.ClassEntity
 import com.acadtrack.app.ui.theme.*
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
@@ -43,19 +44,19 @@ private fun startOfDayMillis(timeMillis: Long): Long {
 @Composable
 fun TakeAttendanceScreen(
     dao: AcadTrackDao,
+    initialClass: ClassEntity? = null,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val classes by dao.getAllClasses().collectAsState(initial = emptyList())
 
-    var selectedClass by remember { mutableStateOf<ClassEntity?>(null) }
+    var selectedClass by remember { mutableStateOf<ClassEntity?>(initialClass) }
     var classMenuExpanded by remember { mutableStateOf(false) }
 
     var sessionType by remember { mutableStateOf("Theory") }
     var selectedDateMillis by remember { mutableStateOf(startOfDayMillis(System.currentTimeMillis())) }
     var nextSessionNumber by remember { mutableStateOf(1) }
-    var note by remember { mutableStateOf("") }
 
     val dateFormat = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
 
@@ -73,9 +74,10 @@ fun TakeAttendanceScreen(
         }
     }
 
-    val students by remember(selectedClass) {
-        selectedClass?.let { dao.getStudentsForClass(it.id) }
-    }?.collectAsState(initial = emptyList()) ?: remember { mutableStateOf(emptyList()) }
+    val studentsFlow = remember(selectedClass) {
+        selectedClass?.let { dao.getStudentsForClass(it.id) } ?: flowOf(emptyList())
+    }
+    val students by studentsFlow.collectAsState(initial = emptyList())
 
     val checkedMap = remember { mutableStateMapOf<Long, Boolean>() }
 
@@ -95,7 +97,14 @@ fun TakeAttendanceScreen(
         containerColor = OffWhiteBg,
         topBar = {
             TopAppBar(
-                title = { Text("Take Attendance", color = Color.White, fontWeight = FontWeight.SemiBold) },
+                title = {
+                    Column {
+                        Text("Take Attendance", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        selectedClass?.let {
+                            Text(it.name, style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.85f))
+                        }
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White)
@@ -118,7 +127,7 @@ fun TakeAttendanceScreen(
                                     dateMillis = selectedDateMillis,
                                     sessionType = sessionType,
                                     sessionNumber = nextSessionNumber,
-                                    note = note.trim()
+                                    note = ""
                                 )
                             )
                             val records = students.map { student ->
@@ -143,19 +152,6 @@ fun TakeAttendanceScreen(
             }
         }
     ) { innerPadding ->
-        if (classes.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("Create a class and add students first before taking attendance.", color = CoolGrayText)
-            }
-            return@Scaffold
-        }
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -250,7 +246,6 @@ fun TakeAttendanceScreen(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Summary Bar
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
@@ -319,19 +314,9 @@ fun TakeAttendanceScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = student.rollNumber,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = CoolGrayText
-                                    )
-                                    Text(
-                                        text = student.name,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Medium,
-                                        color = SlateText
-                                    )
+                                    Text(student.rollNumber, style = MaterialTheme.typography.labelSmall, color = CoolGrayText)
+                                    Text(student.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, color = SlateText)
                                 }
-                                // P / A Toggle Pills
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
