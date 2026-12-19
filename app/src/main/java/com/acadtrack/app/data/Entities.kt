@@ -10,6 +10,7 @@ data class ClassEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     val subject: String = "",
+    val colorHex: Long = 0xFF2D3A8C, // Default Deep Indigo
     val createdAt: Long = System.currentTimeMillis()
 )
 
