@@ -12,6 +12,9 @@ interface AcadTrackDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertClass(classEntity: ClassEntity): Long
 
+    @Update
+    suspend fun updateClass(classEntity: ClassEntity)
+
     @Delete
     suspend fun deleteClass(classEntity: ClassEntity)
 
